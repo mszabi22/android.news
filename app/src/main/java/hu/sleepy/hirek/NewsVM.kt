@@ -1,0 +1,217 @@
+package hu.sleepy.hirek
+
+import android.app.Application
+import android.content.ContentResolver
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.URL
+import java.util.UUID
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+enum class Period(val label: String) {
+    Today("Ma"), Yesterday("Tegnap"), Last7("Elmúlt 7 nap"), Last30("Elmúlt 30 nap"), All("Mind"), Custom("Egyéni")
+}
+
+class NewsVM(app: Application) : AndroidViewModel(app) {
+    private val store = SourceStore(app)
+    private var job: Job? = null
+
+    var sources by mutableStateOf(store.load()); private set
+    var articles by mutableStateOf(listOf<Article>()); private set
+    var hidden by mutableStateOf(store.loadHidden()); private set
+    var loading by mutableStateOf(false); private set
+    var errors by mutableStateOf(listOf<String>()); private set
+    var pending by mutableStateOf(setOf<String>()); private set            // katalógus: éppen keresett oldalak
+    var catalogErrors by mutableStateOf(mapOf<String, String>()); private set
+    var selected by mutableStateOf(setOf<String>())                         // üres = minden téma
+    var query by mutableStateOf("")
+    var period by mutableStateOf(Period.Today)                               // alapból csak a mai hírek
+    var customFrom by mutableStateOf<LocalDate?>(null)
+    var customTo by mutableStateOf<LocalDate?>(null)
+    var message by mutableStateOf<String?>(null)
+
+    init { refresh() }
+
+    fun topics(): List<String> =
+        sources.map { it.topic }.filter { it.isNotBlank() }.distinct().sorted()
+
+    // ---------- időszak ----------
+    private fun bounds(): Pair<Long, Long>? {
+        val z = ZoneId.systemDefault()
+        val today = LocalDate.now(z)
+        fun start(d: LocalDate) = d.atStartOfDay(z).toInstant().toEpochMilli()
+        return when (period) {
+            Period.Today -> start(today) to start(today.plusDays(1))
+            Period.Yesterday -> start(today.minusDays(1)) to start(today)
+            Period.Last7 -> start(today.minusDays(6)) to start(today.plusDays(1))
+            Period.Last30 -> start(today.minusDays(29)) to start(today.plusDays(1))
+            Period.All -> null
+            Period.Custom -> {
+                val f = customFrom
+                if (f == null) null else start(f) to start((customTo ?: f).plusDays(1))
+            }
+        }
+    }
+
+    /** A dátum nélküli hírek (date == 0) minden időszakban látszanak, mert nem szűrhetők. */
+    private fun inPeriod(a: Article, b: Pair<Long, Long>?): Boolean =
+        b == null || a.date == 0L || (a.date >= b.first && a.date < b.second)
+
+    fun periodLabel(): String {
+        if (period != Period.Custom) return period.label
+        val f = customFrom ?: return Period.All.label
+        val t = customTo ?: f
+        val fmt = DateTimeFormatter.ofPattern("yyyy.MM.dd.")
+        return if (f == t) f.format(fmt) else "${f.format(fmt)} – ${t.format(fmt)}"
+    }
+
+    fun visible(): List<Article> {
+        val b = bounds()
+        return articles.filter { a ->
+            a.link !in hidden && inPeriod(a, b) &&
+                (selected.isEmpty() || a.topic in selected) &&
+                (query.isBlank() || a.title.contains(query, true) || a.summary.contains(query, true))
+        }
+    }
+
+    fun hiddenCount(): Int {
+        val b = bounds()
+        return articles.count { it.link in hidden && inPeriod(it, b) }
+    }
+
+    // ---------- elrejtés ----------
+    fun hide(link: String) {
+        val h = hidden + link
+        hidden = if (h.size > 3000) h.toList().takeLast(3000).toSet() else h
+        store.saveHidden(hidden)
+    }
+
+    fun unhide(link: String) { hidden = hidden - link; store.saveHidden(hidden) }
+
+    fun unhideAll() { hidden = emptySet(); store.saveHidden(hidden) }
+
+    // ---------- források ----------
+    /** Az oldal főcíméből megkeresi az RSS-t és hozzáadja. done(null) = siker, különben hibaüzenet. */
+    fun addSite(name: String, site: String, topic: String, done: (String?) -> Unit) {
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { Feeds.discover(site) } }
+            val d = r.getOrNull()
+            if (d == null) {
+                done("Nem sikerült: ${r.exceptionOrNull()?.message ?: "ismeretlen hiba"}")
+                return@launch
+            }
+            if (sources.any { it.url.equals(d.feedUrl, true) }) {
+                done("Ez a forrás már szerepel.")
+                return@launch
+            }
+            val host = runCatching { URL(d.feedUrl).host }.getOrDefault(site).removePrefix("www.")
+            val s = Source(
+                UUID.randomUUID().toString(),
+                name.trim().ifBlank { d.title.ifBlank { host } }.take(100),
+                d.feedUrl, topic.trim().take(40), site.trim()
+            )
+            sources = sources + s
+            store.save(sources)
+            refresh()
+            done(null)
+        }
+    }
+
+    fun toggleCatalog(c: CatalogItem) {
+        if (sources.any { it.site == c.site }) {
+            sources = sources.filterNot { it.site == c.site }
+            store.save(sources)
+            selected = selected.intersect(topics().toSet())
+            refresh()
+            return
+        }
+        if (c.site in pending) return
+        pending = pending + c.site
+        catalogErrors = catalogErrors - c.site
+        addSite(c.name, c.site, c.topic) { err ->
+            pending = pending - c.site
+            if (err != null) catalogErrors = catalogErrors + (c.site to err)
+        }
+    }
+
+    fun remove(id: String) {
+        sources = sources.filterNot { it.id == id }
+        store.save(sources)
+        selected = selected.intersect(topics().toSet())
+        refresh()
+    }
+
+    // ---------- export / import ----------
+    fun exportTo(cr: ContentResolver, uri: Uri) {
+        val json = Backup.export(sources)
+        val count = sources.size
+        viewModelScope.launch {
+            message = withContext(Dispatchers.IO) {
+                runCatching {
+                    val os = cr.openOutputStream(uri) ?: error("a fájl nem írható")
+                    os.use { it.write(json.toByteArray()) }
+                    "Exportálva: $count forrás"
+                }.getOrElse { "Export sikertelen: ${it.message}" }
+            }
+        }
+    }
+
+    fun importFrom(cr: ContentResolver, uri: Uri) {
+        viewModelScope.launch {
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    val ins = cr.openInputStream(uri) ?: error("a fájl nem olvasható")
+                    Backup.parse(ins.use { Backup.read(it) })
+                }
+            }
+            val list = res.getOrNull()
+            if (list == null) {
+                message = "Import sikertelen: ${res.exceptionOrNull()?.message}"
+                return@launch
+            }
+            val known = sources.map { it.url.lowercase() }.toSet()
+            val fresh = list.distinctBy { it.url.lowercase() }.filter { it.url.lowercase() !in known }
+            val add = fresh.take((Backup.MAX_SOURCES - sources.size).coerceAtLeast(0))
+            if (add.isNotEmpty()) {
+                sources = sources + add
+                store.save(sources)
+                refresh()
+            }
+            message = "Importálva: ${add.size} új forrás" +
+                if (list.size - add.size > 0) " (${list.size - add.size} már megvolt vagy érvénytelen)" else ""
+        }
+    }
+
+    // ---------- frissítés ----------
+    fun refresh() {
+        val list = sources
+        job?.cancel()
+        job = viewModelScope.launch {
+            loading = true
+            val results = withContext(Dispatchers.IO) {
+                coroutineScope {
+                    list.map { s -> async { s to runCatching { Feeds.load(s) } } }.awaitAll()
+                }
+            }
+            articles = results.flatMap { it.second.getOrDefault(emptyList()) }
+                .distinctBy { it.link }
+                .sortedByDescending { it.date }
+            errors = results.filter { it.second.isFailure }
+                .map { "${it.first.name}: ${it.second.exceptionOrNull()?.message ?: "hiba"}" }
+            loading = false
+        }
+    }
+}
