@@ -447,7 +447,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 "• Több RSS/Atom forrás egy hírfolyamban, dátum szerint rendezve",
                 "• Keresés a címekben és kivonatokban, szűrés témák és időszak szerint (elmúlt 1 óra, ma, tegnap, 7 és 30 nap, egyéni tartomány)",
                 "• Beépített katalógus magyar híroldalakkal; kézi hozzáadásnál elég az oldal címe, az RSS-t az app megkeresi",
-                "• Hír elrejtése balra húzással, visszavonással és az elrejtettek újra megjelenítésével",
+                "• Hír elrejtése balra húzással (az elrejtett hír olvasottnak is számít), visszavonással és az elrejtettek újra megjelenítésével",
                 "• A megnyitott hírek olvasottként jelennek meg",
                 "• Értesítés kiválasztott csatornák új híreiről, 15, 30 vagy 60 perces ellenőrzéssel",
                 "• A forráslista exportálása és importálása JSON fájlba"

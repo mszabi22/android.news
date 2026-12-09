@@ -39,7 +39,7 @@ Az alkalmazás Kotlin nyelven, Jetpack Compose és Material 3 felhasználói fel
 
 ### Hírek elrejtése
 
-- Egy hír balra húzással elrejthető.
+- Egy hír balra húzással elrejthető; az elrejtett hír egyben olvasottnak is számít.
 - Az elrejtés után megjelenő „Visszavon” művelettel azonnal visszaállítható.
 - Az aktuális időszakban elrejtett hírek száma megjelenik.
 - Az összes elrejtett hír egyszerre újra megjeleníthető.

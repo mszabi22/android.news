@@ -101,15 +101,34 @@ class NewsVM(private val app: Application) : AndroidViewModel(app) {
     }
 
     // ---------- elrejtés ----------
+    /** Az elrejtéssel olvasottnak jelölt hírek; a "Visszavon" ezt is visszaállítja. */
+    private val autoRead = mutableSetOf<String>()
+
     fun hide(link: String) {
         val h = hidden + link
         hidden = if (h.size > 3000) h.toList().takeLast(3000).toSet() else h
         store.saveHidden(hidden)
+        if (link !in read) {
+            autoRead += link
+            markRead(link)
+        }
     }
 
-    fun unhide(link: String) { hidden = hidden - link; store.saveHidden(hidden) }
+    fun unhide(link: String) {
+        hidden = hidden - link
+        store.saveHidden(hidden)
+        if (autoRead.remove(link)) {      // az elrejtés jelölte olvasottnak -> visszavonáskor újra olvasatlan
+            read = read - link
+            store.saveRead(read)
+        }
+    }
 
-    fun unhideAll() { hidden = emptySet(); store.saveHidden(hidden) }
+    /** Az összes elrejtett újra látszik; olvasottak maradnak. */
+    fun unhideAll() {
+        hidden = emptySet()
+        store.saveHidden(hidden)
+        autoRead.clear()
+    }
 
     // ---------- olvasott ----------
     fun markRead(link: String) {
