@@ -1,0 +1,20 @@
+RSS Hírek is a simple, private RSS/Atom news reader. It collects articles from your favourite sites into one searchable, filterable feed. The app's interface is in Hungarian.
+
+Features
+
+- Built-in catalogue of Hungarian news sites by topic (news, economy, tech, sport, cars, culture, lifestyle, health, regional, English-language and more). Tap a site to add it.
+- Add any site by its address; the app finds the RSS/Atom feed for you.
+- Search titles and summaries, and filter by topic and by time: last hour, today, yesterday, last 7 or 30 days, or a custom date range.
+- Swipe left to hide an article (hidden articles count as read), with undo and a button to show all hidden items again.
+- Opened articles are marked as read.
+- Optional notifications about new articles from the feeds you choose, checked every 15, 30 or 60 minutes. The check runs on your device, so Android's battery saving can delay it.
+- Export and import your list of sources as a JSON file.
+
+Privacy
+
+- No account, no ads, no analytics and no server of its own.
+- Sources and the read/hidden state stay on your device; Android backup is disabled.
+- Feeds are fetched directly from the sites you add, over HTTPS only. Articles open in your browser.
+- Permissions: internet, and notifications (Android 13 and newer, only if you turn them on).
+
+Free software under the GPL-3.0 license. Source code and issue tracker: https://github.com/mszabi22/android.news

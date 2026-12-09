@@ -1,0 +1,1 @@
+Első kiadás: RSS/Atom hírforrások, katalógus, téma- és időszak-szűrők, hírek elrejtése, forrásexport és -import.

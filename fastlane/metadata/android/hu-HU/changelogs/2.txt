@@ -1,0 +1,6 @@
+- Új név: RSS Hírek
+- Hír elrejtése balra húzással (az elrejtett hír olvasottnak is számít)
+- A megnyitott hírek olvasottként jelennek meg
+- Új időszak-szűrő: elmúlt 1 óra
+- Értesítés új hírekről kiválasztott csatornákon (15, 30 vagy 60 perces ellenőrzés)
+- Beállítások képernyő Névjegy oldallal
