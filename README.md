@@ -1,4 +1,4 @@
-# Hírek – privát RSS/Atom olvasó Androidra
+# RSS Hírek – privát RSS/Atom olvasó Androidra
 
 Egyszerű, magyar nyelvű hírolvasó Androidra, amellyel több hírforrás tartalma gyűjthető össze egyetlen, kereshető és szűrhető hírfolyamba.
 
@@ -18,6 +18,7 @@ Az alkalmazás Kotlin nyelven, Jetpack Compose és Material 3 felhasználói fel
 - Hírek rendezése dátum szerint, a legfrissebbekkel elöl.
 - A cikk címe, forrása, témája, relatív dátuma és rövid kivonata jelenik meg.
 - Koppintásra a cikk hivatkozása a készülék alapértelmezett böngészőjében nyílik meg.
+- A megnyitott hír olvasottként (halványabban, „✓” jellel) jelenik meg.
 - Kézi frissítés a hírfolyam képernyőről.
 - A források lekérése párhuzamosan történik; a betöltés állapota és az egyes források hibái láthatók.
 
@@ -27,6 +28,7 @@ Az alkalmazás Kotlin nyelven, Jetpack Compose és Material 3 felhasználói fel
 - Szűrés a forrásokhoz rendelt témák szerint.
 - Több téma egyidejű kiválasztása.
 - Időszak szerinti szűrés:
+  - Elmúlt 1 óra
   - Ma
   - Tegnap
   - Elmúlt 7 nap
@@ -37,7 +39,7 @@ Az alkalmazás Kotlin nyelven, Jetpack Compose és Material 3 felhasználói fel
 
 ### Hírek elrejtése
 
-- Egy hír jobbra húzással elrejthető.
+- Egy hír balra húzással elrejthető.
 - Az elrejtés után megjelenő „Visszavon” művelettel azonnal visszaállítható.
 - Az aktuális időszakban elrejtett hírek száma megjelenik.
 - Az összes elrejtett hír egyszerre újra megjeleníthető.
@@ -54,6 +56,16 @@ Az alkalmazás Kotlin nyelven, Jetpack Compose és Material 3 felhasználói fel
 - A már felvett RSS-csatorna ismételt hozzáadását az alkalmazás megakadályozza.
 
 A beépített katalógus többek között IT, közélet, gazdaság, sport, autó, kultúra, életmód, egészség, bulvár, régió és angol nyelvű kategóriákat tartalmaz. A katalógusban szereplő weboldalak elérhetősége és RSS-kínálata a külső szolgáltatók változásaitól függ.
+
+### Értesítések új hírekről
+
+- A Beállítások képernyőn forrásonként kapcsolóval jelölhető, melyik hírcsatornáról kérsz értesítést.
+- Az ellenőrzés gyakorisága 15, 30 vagy 60 perc.
+- Az ellenőrzést az Android WorkManager végzi a készüléken; nincs szerver és nincs külső push-szolgáltatás.
+- Egy bekapcsolt csatornánál az addig ismert hírekről nem jön értesítés, csak az újakról. Amit az app a képernyőn már megmutatott, arról sem.
+- Legfeljebb 3 új hír esetén hírenként külön, több esetén egy összesítő értesítés érkezik.
+- Android 13-tól az első bekapcsoláskor az app értesítési engedélyt kér.
+- Az Android energiatakarékos módja miatt az ellenőrzés késhet.
 
 ### Források exportálása és importálása
 
@@ -98,7 +110,7 @@ Az alkalmazás jelenlegi forráskódja alapján:
 - a forráslistát és az elrejtett hírek hivatkozásait az alkalmazás privát `SharedPreferences` tárhelyén tárolja;
 - a híreket frissítéskor közvetlenül a beállított feed-szolgáltatóktól tölti le;
 - a cikkek megnyitása a készülék külső böngészőjében történik;
-- az Android `INTERNET` engedélyén kívül a manifest nem kér további engedélyt;
+- az Android `INTERNET` engedélye mellett Android 13-tól `POST_NOTIFICATIONS` engedélyt kér az értesítésekhez;
 - az alkalmazás manifestjében az Android biztonsági mentés le van tiltva (`allowBackup=false`).
 
 A hálózati adatforgalom a felvett híroldalak és feed-szolgáltatók felé történik. Az adott oldalak saját adatkezelési gyakorlata ettől független.
@@ -110,8 +122,12 @@ A hálózati adatforgalom a felvett híroldalak és feed-szolgáltatók felé t�
 ### Hírek
 Az összesített hírfolyam, keresőmező, időszak- és témaszűrők, frissítés, valamint az elrejtett hírek visszaállítása.
 
-### Források
-A forráskatalógus megnyitása, saját oldal hozzáadása, források törlése, JSON importálás és exportálás.
+### Beállítások
+A forráskatalógus megnyitása, saját oldal hozzáadása, JSON importálás és exportálás, az értesítések gyakorisága, a források listája (értesítés-kapcsolóval, törléssel), alul a Névjegy.
+
+### Névjegy
+
+Verzió, GitHub-hivatkozás, licenc, főbb funkciók, adatvédelmi és korlátozási összefoglaló.
 
 ### Katalógus
 A beépített, témák szerint csoportosított hírforrások listája. Egy elem kiválasztásakor az alkalmazás megpróbálja felderíteni és hozzáadni az adott oldal RSS/Atom-csatornáját.
@@ -129,6 +145,7 @@ A beépített, témák szerint csoportosított hírforrások listája. Egy elem 
 | Állapotkezelés | Android ViewModel, Compose state |
 | Aszinkron műveletek | Kotlin Coroutines |
 | XML feldolgozás | Android XmlPullParser |
+| Háttérfeladat | AndroidX WorkManager |
 | Helyi tárolás | SharedPreferences |
 | JSON kezelés | `org.json` |
 | Hálózati kommunikáció | `HttpURLConnection` |
@@ -201,8 +218,7 @@ A dokumentáció a repositoryban jelenleg megtalálható forráskódot írja le.
 
 - nincs beépített, teljes cikkolvasó/WebView; a cikk külső böngészőben nyílik meg;
 - nincs felhasználói fiók, felhőszinkronizáció vagy saját szerver;
-- nincs háttérben ütemezett automatikus frissítés;
-- nincs push értesítés vagy új hírekről szóló értesítés;
+- az értesítés nem szerveres push, hanem időszakos, készüléken futó ellenőrzés, ezért késhet; a hírfolyam háttérben nem frissül;
 - nincs könyvjelző/„olvasás később” funkció;
 - nincs teljes cikkarchívum vagy offline cikkolvasás;
 - a JSON export/import csak a forráslistát menti.

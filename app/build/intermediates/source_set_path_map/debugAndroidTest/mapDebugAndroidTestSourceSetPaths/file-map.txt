@@ -1,0 +1,4 @@
+hu.sleepy.hirek.test.app-androidTest-0 /home/majorsza/Letöltések/Android Studio/android.news/app/build/generated/res/resValues/androidTest/debug
+hu.sleepy.hirek.test.app-mergeDebugAndroidTestResources-1 /home/majorsza/Letöltések/Android Studio/android.news/app/build/intermediates/incremental/debugAndroidTest/mergeDebugAndroidTestResources/merged.dir
+hu.sleepy.hirek.test.app-mergeDebugAndroidTestResources-2 /home/majorsza/Letöltések/Android Studio/android.news/app/build/intermediates/incremental/debugAndroidTest/mergeDebugAndroidTestResources/stripped.dir
+hu.sleepy.hirek.test.app-debugAndroidTest-3 /home/majorsza/Letöltések/Android Studio/android.news/app/build/intermediates/merged_res/debugAndroidTest/mergeDebugAndroidTestResources

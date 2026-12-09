@@ -1,7 +1,11 @@
 package hu.sleepy.hirek
 
+import android.Manifest
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.text.format.DateUtils
 import androidx.activity.ComponentActivity
@@ -16,12 +20,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -29,6 +36,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -40,6 +48,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
+const val GITHUB_URL = "https://github.com/mszabi22/android.news"
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,7 +57,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Screen { Feed, Sources, Catalog }
+fun openUrl(ctx: Context, url: String) {
+    if (url.startsWith("https://") || url.startsWith("http://"))
+        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+}
+
+enum class Screen { Feed, Settings, Catalog, About }
 
 @Composable
 fun App(vm: NewsVM = viewModel()) {
@@ -55,14 +70,23 @@ fun App(vm: NewsVM = viewModel()) {
     MaterialTheme(colorScheme = scheme) {
         var screen by rememberSaveable { mutableStateOf(Screen.Feed) }
         when (screen) {
-            Screen.Feed -> FeedScreen(vm) { screen = Screen.Sources }
-            Screen.Sources -> {
+            Screen.Feed -> FeedScreen(vm) { screen = Screen.Settings }
+            Screen.Settings -> {
                 BackHandler { screen = Screen.Feed }
-                SourcesScreen(vm, onBack = { screen = Screen.Feed }, onCatalog = { screen = Screen.Catalog })
+                SettingsScreen(
+                    vm,
+                    onBack = { screen = Screen.Feed },
+                    onCatalog = { screen = Screen.Catalog },
+                    onAbout = { screen = Screen.About }
+                )
             }
             Screen.Catalog -> {
-                BackHandler { screen = Screen.Sources }
-                CatalogScreen(vm) { screen = Screen.Sources }
+                BackHandler { screen = Screen.Settings }
+                CatalogScreen(vm) { screen = Screen.Settings }
+            }
+            Screen.About -> {
+                BackHandler { screen = Screen.Settings }
+                AboutScreen { screen = Screen.Settings }
             }
         }
     }
@@ -72,7 +96,7 @@ fun App(vm: NewsVM = viewModel()) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FeedScreen(vm: NewsVM, onSources: () -> Unit) {
+fun FeedScreen(vm: NewsVM, onSettings: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
@@ -84,9 +108,9 @@ fun FeedScreen(vm: NewsVM, onSources: () -> Unit) {
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
         topBar = {
-            TopAppBar(title = { Text("Hírek") }, actions = {
+            TopAppBar(title = { Text("RSS Hírek") }, actions = {
                 IconButton(onClick = { vm.refresh() }) { Icon(Icons.Default.Refresh, "Frissítés") }
-                IconButton(onClick = onSources) { Icon(Icons.Default.Settings, "Források") }
+                IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Beállítások") }
             })
         }
     ) { pad ->
@@ -158,9 +182,10 @@ fun FeedScreen(vm: NewsVM, onSources: () -> Unit) {
                 items(list, key = { it.link }) { a ->
                     ArticleItem(
                         a,
+                        read = a.link in vm.read,
                         onOpen = {
-                            if (a.link.startsWith("https://") || a.link.startsWith("http://"))
-                                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(a.link)))
+                            vm.markRead(a.link)
+                            openUrl(ctx, a.link)
                         },
                         onHide = {
                             vm.hide(a.link)
@@ -177,28 +202,30 @@ fun FeedScreen(vm: NewsVM, onSources: () -> Unit) {
     }
 }
 
-/** Jobbra húzással elrejthető hír. */
+/** Balra húzással elrejthető hír; a megnyitott hír olvasottként (halványabban) jelenik meg. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ArticleItem(a: Article, onOpen: () -> Unit, onHide: () -> Unit) {
+fun ArticleItem(a: Article, read: Boolean, onOpen: () -> Unit, onHide: () -> Unit) {
     val state = rememberSwipeToDismissBoxState(confirmValueChange = {
-        if (it == SwipeToDismissBoxValue.StartToEnd) { onHide(); true } else false
+        if (it == SwipeToDismissBoxValue.EndToStart) { onHide(); true } else false
     })
     SwipeToDismissBox(
         state = state,
-        enableDismissFromEndToStart = false,
+        enableDismissFromStartToEnd = false,
         backgroundContent = {
             Box(
                 Modifier.fillMaxSize().background(MaterialTheme.colorScheme.secondaryContainer)
                     .padding(horizontal = 20.dp),
-                contentAlignment = Alignment.CenterStart
+                contentAlignment = Alignment.CenterEnd
             ) { Text("Elrejt", fontWeight = FontWeight.Bold) }
         }
     ) {
         Card(Modifier.fillMaxWidth().clickable { onOpen() }) {
-            Column(Modifier.padding(14.dp)) {
-                Text(a.title, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.padding(14.dp).alpha(if (read) 0.55f else 1f)) {
+                Text(a.title, fontWeight = if (read) FontWeight.Normal else FontWeight.Bold,
+                    maxLines = 3, overflow = TextOverflow.Ellipsis)
                 val meta = buildString {
+                    if (read) append("✓ ")
                     append(a.source)
                     if (a.topic.isNotBlank()) append(" · ").append(a.topic)
                     if (a.date > 0) append(" · ").append(
@@ -215,11 +242,11 @@ fun ArticleItem(a: Article, onOpen: () -> Unit, onHide: () -> Unit) {
     }
 }
 
-// ======================= FORRÁSOK =======================
+// ======================= BEÁLLÍTÁSOK =======================
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SourcesScreen(vm: NewsVM, onBack: () -> Unit, onCatalog: () -> Unit) {
+fun SettingsScreen(vm: NewsVM, onBack: () -> Unit, onCatalog: () -> Unit, onAbout: () -> Unit) {
     val ctx = LocalContext.current
     val snack = remember { SnackbarHostState() }
     var url by remember { mutableStateOf("") }
@@ -238,11 +265,19 @@ fun SourcesScreen(vm: NewsVM, onBack: () -> Unit, onCatalog: () -> Unit) {
     val importL = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.importFrom(ctx.contentResolver, uri)
     }
+    val notifL = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) vm.message = "Értesítési engedély nélkül nem tudok értesítést küldeni."
+    }
+    fun askNotifPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) notifL.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
         topBar = {
-            TopAppBar(title = { Text("Források") }, navigationIcon = {
+            TopAppBar(title = { Text("Beállítások") }, navigationIcon = {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Vissza") }
             })
         }
@@ -287,10 +322,35 @@ fun SourcesScreen(vm: NewsVM, onBack: () -> Unit, onCatalog: () -> Unit) {
             }
             item {
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { exportL.launch("hirek-forrasok.json") }) { Text("Exportálás") }
+                    OutlinedButton(onClick = { exportL.launch("rss-hirek-forrasok.json") }) { Text("Exportálás") }
                     OutlinedButton(onClick = { importL.launch(arrayOf("*/*")) }) { Text("Importálás") }
                 }
                 HorizontalDivider(Modifier.padding(top = 12.dp))
+            }
+            item {
+                val active = vm.sources.count { it.notify }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Értesítések", style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(top = 4.dp))
+                    Text(
+                        "Az alábbi listán a kapcsolóval jelölheted be, mely hírcsatornák új híreiről kérsz értesítést. " +
+                            "Az ellenőrzés a készüléken fut, időszakosan; az Android energiatakarékos módja miatt késhet.",
+                        style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(15, 30, 60).forEach { m ->
+                            FilterChip(selected = vm.interval == m, onClick = { vm.changeInterval(m) },
+                                label = { Text("$m percenként") })
+                        }
+                    }
+                    Text(
+                        if (active == 0) "Egy forrásnál sincs bekapcsolva az értesítés."
+                        else "$active forrásnál aktív, ${vm.interval} percenként ellenőrzi.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary)
+                    HorizontalDivider(Modifier.padding(top = 8.dp))
+                    Text("Források", style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(top = 4.dp))
+                }
             }
             items(vm.sources, key = { it.id }) { s ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -302,7 +362,28 @@ fun SourcesScreen(vm: NewsVM, onBack: () -> Unit, onCatalog: () -> Unit) {
                             Text(s.topic, style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary)
                     }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Switch(checked = s.notify, onCheckedChange = { on ->
+                            if (on) askNotifPermission()
+                            vm.setNotify(s.id, on)
+                        })
+                        Text("Értesítés", style = MaterialTheme.typography.labelSmall)
+                    }
                     IconButton(onClick = { toDelete = s }) { Icon(Icons.Default.Delete, "Törlés") }
+                }
+            }
+            item {
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                Row(
+                    Modifier.fillMaxWidth().clickable { onAbout() }.padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Info, null)
+                    Spacer(Modifier.width(16.dp))
+                    Column {
+                        Text("Névjegy", style = MaterialTheme.typography.titleMedium)
+                        Text("Verzió, GitHub, licenc, adatvédelem", style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
@@ -316,6 +397,74 @@ fun SourcesScreen(vm: NewsVM, onBack: () -> Unit, onCatalog: () -> Unit) {
             confirmButton = { TextButton(onClick = { vm.remove(s.id); toDelete = null }) { Text("Törlés") } },
             dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Mégse") } }
         )
+    }
+}
+
+// ======================= NÉVJEGY =======================
+
+@Composable
+private fun AboutSection(title: String, lines: List<String>) {
+    Column(Modifier.padding(top = 20.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        lines.forEach {
+            Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AboutScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val version = remember {
+        runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
+    }
+    Scaffold(topBar = {
+        TopAppBar(title = { Text("Névjegy") }, navigationIcon = {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Vissza") }
+        })
+    }) { pad ->
+        Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState())) {
+            Text("RSS Hírek", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("Verzió $version", style = MaterialTheme.typography.labelLarge)
+            Text(
+                "Privát RSS/Atom hírolvasó Androidra: több hírforrás tartalma egyetlen, kereshető és szűrhető hírfolyamban.",
+                modifier = Modifier.padding(top = 8.dp))
+            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { openUrl(ctx, GITHUB_URL) }) { Text("GitHub") }
+                OutlinedButton(onClick = { openUrl(ctx, "$GITHUB_URL/issues") }) { Text("Hibajelzés") }
+            }
+            Text(GITHUB_URL, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+
+            AboutSection("Adatok", listOf(
+                "Fejlesztő: @mszabi22",
+                "Licenc: GNU General Public License v3.0",
+                "Alkalmazásazonosító: hu.sleepy.hirek",
+                "Android 8.0 (API 26) vagy újabb",
+                "Kotlin, Jetpack Compose, Material 3"
+            ))
+            AboutSection("Főbb funkciók", listOf(
+                "• Több RSS/Atom forrás egy hírfolyamban, dátum szerint rendezve",
+                "• Keresés a címekben és kivonatokban, szűrés témák és időszak szerint (elmúlt 1 óra, ma, tegnap, 7 és 30 nap, egyéni tartomány)",
+                "• Beépített katalógus magyar híroldalakkal; kézi hozzáadásnál elég az oldal címe, az RSS-t az app megkeresi",
+                "• Hír elrejtése balra húzással, visszavonással és az elrejtettek újra megjelenítésével",
+                "• A megnyitott hírek olvasottként jelennek meg",
+                "• Értesítés kiválasztott csatornák új híreiről, 15, 30 vagy 60 perces ellenőrzéssel",
+                "• A forráslista exportálása és importálása JSON fájlba"
+            ))
+            AboutSection("Adatvédelem", listOf(
+                "• Nincs felhasználói fiók, saját szerver, reklám vagy elemzés",
+                "• A források, az elrejtett és az olvasott hírek az app privát tárhelyén maradnak, a biztonsági mentés le van tiltva",
+                "• Az app csak a felvett hírforrások felé kommunikál, kizárólag HTTPS-en",
+                "• A cikkek a készülék böngészőjében nyílnak meg",
+                "• Engedélyek: internet, és Android 13-tól értesítés küldése (csak ha bekapcsolod)"
+            ))
+            AboutSection("Ismert korlátok", listOf(
+                "• Az értesítés nem szerveres push: az app a készüléken, időszakosan ellenőrzi a kiválasztott csatornákat, ezért az Android energiatakarékos módja miatt késhet",
+                "• Nincs beépített cikkolvasó, offline cikkarchívum vagy felhőszinkron",
+                "• A katalógus oldalainak RSS-kínálata a szolgáltatóktól függ, és változhat"
+            ))
+        }
     }
 }
 

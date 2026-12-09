@@ -16,11 +16,12 @@ import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 /** url = a feed címe; site = az oldal főcíme, amiből a feedet megtaláltuk (katalógus-egyezéshez). */
-data class Source(val id: String, val name: String, val url: String, val topic: String, val site: String = "")
+data class Source(val id: String, val name: String, val url: String, val topic: String, val site: String = "",
+                  val notify: Boolean = false)
 
 data class Article(
     val title: String, val link: String, val summary: String,
-    val date: Long, val source: String, val topic: String
+    val date: Long, val source: String, val topic: String, val sourceId: String = ""
 )
 
 class Discovered(val feedUrl: String, val title: String)
@@ -34,7 +35,7 @@ class SourceStore(ctx: Context) {
         (0 until arr.length()).map {
             val o = arr.getJSONObject(it)
             Source(o.getString("id"), o.getString("name"), o.getString("url"),
-                o.optString("topic"), o.optString("site"))
+                o.optString("topic"), o.optString("site"), o.optBoolean("notify", false))
         }
     }.getOrDefault(emptyList())
 
@@ -42,7 +43,7 @@ class SourceStore(ctx: Context) {
         val arr = JSONArray()
         list.forEach {
             arr.put(JSONObject().put("id", it.id).put("name", it.name).put("url", it.url)
-                .put("topic", it.topic).put("site", it.site))
+                .put("topic", it.topic).put("site", it.site).put("notify", it.notify))
         }
         prefs.edit().putString("list", arr.toString()).apply()
     }
@@ -57,6 +58,23 @@ class SourceStore(ctx: Context) {
     fun saveHidden(h: Set<String>) {
         prefs.edit().putString("hidden", JSONArray(h.toList()).toString()).apply()
     }
+
+    /** Megnyitott (olvasottnak jelölt) hírek hivatkozásai. */
+    fun loadRead(): Set<String> = runCatching {
+        val arr = JSONArray(prefs.getString("read", "[]"))
+        val s = LinkedHashSet<String>()
+        for (i in 0 until arr.length()) s.add(arr.getString(i))
+        s as Set<String>
+    }.getOrDefault(emptySet())
+
+    fun saveRead(r: Set<String>) {
+        prefs.edit().putString("read", JSONArray(r.toList()).toString()).apply()
+    }
+
+    /** Értesítés-ellenőrzés gyakorisága percben (15, 30 vagy 60). */
+    fun loadInterval(): Int = prefs.getInt("interval", 30).let { if (it == 15 || it == 30 || it == 60) it else 30 }
+
+    fun saveInterval(m: Int) { prefs.edit().putInt("interval", m).apply() }
 }
 
 /** Források exportja/importja (JSON). Importnál minden mezőt ellenőrzünk. */
@@ -67,7 +85,7 @@ object Backup {
         val arr = JSONArray()
         list.forEach {
             arr.put(JSONObject().put("name", it.name).put("url", it.url)
-                .put("topic", it.topic).put("site", it.site))
+                .put("topic", it.topic).put("site", it.site).put("notify", it.notify))
         }
         return JSONObject().put("app", "hirek").put("version", 1).put("sources", arr).toString(2)
     }
@@ -99,7 +117,8 @@ object Backup {
                 o.optString("name").trim().take(100).ifBlank { host },
                 url,
                 o.optString("topic").trim().take(40),
-                o.optString("site").trim().take(500)
+                o.optString("site").trim().take(500),
+                o.optBoolean("notify", false)
             )
         }
         return out
@@ -127,7 +146,7 @@ object Feeds {
                 c.connectTimeout = 10_000
                 c.readTimeout = 15_000
                 c.instanceFollowRedirects = false
-                c.setRequestProperty("User-Agent", "Hirek/0.2")
+                c.setRequestProperty("User-Agent", "RSSHirek/1.1")
                 c.setRequestProperty("Accept",
                     "application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.8, */*;q=0.5")
                 val code = c.responseCode
@@ -253,7 +272,7 @@ object Feeds {
             } else if (ev == XmlPullParser.END_TAG && (p.name == "item" || p.name == "entry") && inItem) {
                 inItem = false
                 if (title.isNotBlank() && link.startsWith("http")) {
-                    out += Article(clean(title, 200), link.trim(), clean(desc, 300), parseDate(date), s.name, s.topic)
+                    out += Article(clean(title, 200), link.trim(), clean(desc, 300), parseDate(date), s.name, s.topic, s.id)
                 }
             }
             ev = p.next()

@@ -16,22 +16,26 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URL
-import java.util.UUID
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 
 enum class Period(val label: String) {
-    Today("Ma"), Yesterday("Tegnap"), Last7("Elmúlt 7 nap"), Last30("Elmúlt 30 nap"), All("Mind"), Custom("Egyéni")
+    LastHour("Elmúlt 1 óra"), Today("Ma"), Yesterday("Tegnap"),
+    Last7("Elmúlt 7 nap"), Last30("Elmúlt 30 nap"), All("Mind"), Custom("Egyéni")
 }
 
-class NewsVM(app: Application) : AndroidViewModel(app) {
+class NewsVM(private val app: Application) : AndroidViewModel(app) {
     private val store = SourceStore(app)
+    private val seen = SeenStore(app)
     private var job: Job? = null
 
     var sources by mutableStateOf(store.load()); private set
     var articles by mutableStateOf(listOf<Article>()); private set
     var hidden by mutableStateOf(store.loadHidden()); private set
+    var read by mutableStateOf(store.loadRead()); private set
+    var interval by mutableStateOf(store.loadInterval()); private set
     var loading by mutableStateOf(false); private set
     var errors by mutableStateOf(listOf<String>()); private set
     var pending by mutableStateOf(setOf<String>()); private set            // katalógus: éppen keresett oldalak
@@ -43,7 +47,10 @@ class NewsVM(app: Application) : AndroidViewModel(app) {
     var customTo by mutableStateOf<LocalDate?>(null)
     var message by mutableStateOf<String?>(null)
 
-    init { refresh() }
+    init {
+        refresh()
+        reschedule(false)
+    }
 
     fun topics(): List<String> =
         sources.map { it.topic }.filter { it.isNotBlank() }.distinct().sorted()
@@ -54,6 +61,7 @@ class NewsVM(app: Application) : AndroidViewModel(app) {
         val today = LocalDate.now(z)
         fun start(d: LocalDate) = d.atStartOfDay(z).toInstant().toEpochMilli()
         return when (period) {
+            Period.LastHour -> (System.currentTimeMillis() - 3_600_000L) to Long.MAX_VALUE
             Period.Today -> start(today) to start(today.plusDays(1))
             Period.Yesterday -> start(today.minusDays(1)) to start(today)
             Period.Last7 -> start(today.minusDays(6)) to start(today.plusDays(1))
@@ -103,6 +111,38 @@ class NewsVM(app: Application) : AndroidViewModel(app) {
 
     fun unhideAll() { hidden = emptySet(); store.saveHidden(hidden) }
 
+    // ---------- olvasott ----------
+    fun markRead(link: String) {
+        if (link in read) return
+        val r = read + link
+        read = if (r.size > 5000) r.toList().takeLast(5000).toSet() else r
+        store.saveRead(read)
+    }
+
+    // ---------- értesítések ----------
+    private fun reschedule(replace: Boolean) =
+        Notify.reschedule(app, sources.any { it.notify }, interval, replace)
+
+    fun setNotify(id: String, on: Boolean) {
+        sources = sources.map { if (it.id == id) it.copy(notify = on) else it }
+        store.save(sources)
+        if (on) {
+            Notify.ensureChannel(app)
+            // a már betöltött híreket alapállapotnak tekintjük, hogy ne kapjunk értesítést a régiekről
+            val links = articles.filter { it.sourceId == id }.map { it.link }
+            if (links.isNotEmpty()) seen.put(id, links)
+        } else {
+            seen.remove(id)
+        }
+        reschedule(true)
+    }
+
+    fun changeInterval(minutes: Int) {
+        interval = minutes
+        store.saveInterval(minutes)
+        reschedule(true)
+    }
+
     // ---------- források ----------
     /** Az oldal főcíméből megkeresi az RSS-t és hozzáadja. done(null) = siker, különben hibaüzenet. */
     fun addSite(name: String, site: String, topic: String, done: (String?) -> Unit) {
@@ -131,10 +171,13 @@ class NewsVM(app: Application) : AndroidViewModel(app) {
     }
 
     fun toggleCatalog(c: CatalogItem) {
-        if (sources.any { it.site == c.site }) {
+        val existing = sources.filter { it.site == c.site }
+        if (existing.isNotEmpty()) {
+            existing.forEach { seen.remove(it.id) }
             sources = sources.filterNot { it.site == c.site }
             store.save(sources)
             selected = selected.intersect(topics().toSet())
+            reschedule(false)
             refresh()
             return
         }
@@ -148,9 +191,11 @@ class NewsVM(app: Application) : AndroidViewModel(app) {
     }
 
     fun remove(id: String) {
+        seen.remove(id)
         sources = sources.filterNot { it.id == id }
         store.save(sources)
         selected = selected.intersect(topics().toSet())
+        reschedule(false)
         refresh()
     }
 
@@ -188,6 +233,7 @@ class NewsVM(app: Application) : AndroidViewModel(app) {
             if (add.isNotEmpty()) {
                 sources = sources + add
                 store.save(sources)
+                reschedule(false)
                 refresh()
             }
             message = "Importálva: ${add.size} új forrás" +
@@ -211,6 +257,11 @@ class NewsVM(app: Application) : AndroidViewModel(app) {
                 .sortedByDescending { it.date }
             errors = results.filter { it.second.isFailure }
                 .map { "${it.first.name}: ${it.second.exceptionOrNull()?.message ?: "hiba"}" }
+            // amit az app megmutatott, arról már nem küldünk értesítést
+            results.forEach { (s, r) ->
+                val l = r.getOrNull()
+                if (l != null && sources.any { it.id == s.id && it.notify }) seen.merge(s.id, l.map { it.link })
+            }
             loading = false
         }
     }

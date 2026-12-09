@@ -1,0 +1,26 @@
+[
+    {
+        "merged": "hu.sleepy.hirek.app-debug-51:/drawable_ic_launcher_mono.xml.flat",
+        "source": "hu.sleepy.hirek.app-main-53:/drawable/ic_launcher_mono.xml"
+    },
+    {
+        "merged": "hu.sleepy.hirek.app-debug-51:/drawable_ic_launcher_foreground.xml.flat",
+        "source": "hu.sleepy.hirek.app-main-53:/drawable/ic_launcher_foreground.xml"
+    },
+    {
+        "merged": "hu.sleepy.hirek.app-debug-51:/mipmap-anydpi-v26_ic_launcher.xml.flat",
+        "source": "hu.sleepy.hirek.app-main-53:/mipmap-anydpi-v26/ic_launcher.xml"
+    },
+    {
+        "merged": "hu.sleepy.hirek.app-debug-51:/drawable_ic_launcher_background.xml.flat",
+        "source": "hu.sleepy.hirek.app-main-53:/drawable/ic_launcher_background.xml"
+    },
+    {
+        "merged": "hu.sleepy.hirek.app-debug-51:/mipmap-anydpi-v26_ic_launcher_round.xml.flat",
+        "source": "hu.sleepy.hirek.app-main-53:/mipmap-anydpi-v26/ic_launcher_round.xml"
+    },
+    {
+        "merged": "hu.sleepy.hirek.app-debug-51:/drawable_ic_notification.xml.flat",
+        "source": "hu.sleepy.hirek.app-main-53:/drawable/ic_notification.xml"
+    }
+]
