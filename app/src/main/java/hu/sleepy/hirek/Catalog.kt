@@ -41,6 +41,23 @@ val CATALOG: List<CatalogItem> = buildList {
         "Átlátszó" to "https://atlatszo.hu",
         "Szabad Európa" to "https://www.szabadeuropa.hu",
         "Híradó (MTVA)" to "https://www.hirado.hu")
+    g("Régió",
+        "Bama.hu (Baranya)" to "https://www.bama.hu",
+        "Teol.hu (Tolna)" to "https://www.teol.hu",
+        "Zaol.hu (Zala)" to "https://www.zaol.hu",
+        "Veol.hu (Veszprém)" to "https://www.veol.hu",
+        "Délmagyar (Csongrád)" to "https://www.delmagyar.hu",
+        "Kisalföld (Győr)" to "https://www.kisalfold.hu",
+        "Haon.hu (Hajdú-Bihar)" to "https://www.haon.hu",
+        "Szon.hu (Szabolcs)" to "https://www.szon.hu",
+        "Heol.hu (Heves)" to "https://www.heol.hu",
+        "Boon.hu (Bács-Kiskun)" to "https://www.boon.hu",
+        "Beol.hu (Békés)" to "https://www.beol.hu",
+        "Baon.hu (Borsod)" to "https://www.baon.hu",
+        "Nool.hu (Nógrád)" to "https://www.nool.hu")
+    g("Időjárás",
+	"Időkép" to "https://adat.idokep.hu/rss/news.xml",
+        "MET" to "https://www.met.hu/methu/rss/rss.php")
     g("Gazdaság",
         "Portfolio" to "https://www.portfolio.hu",
         "Világgazdaság" to "https://www.vg.hu",
@@ -48,11 +65,6 @@ val CATALOG: List<CatalogItem> = buildList {
         "Privátbankár" to "https://privatbankar.hu",
         "Növekedés.hu" to "https://novekedes.hu",
         "Agrárszektor" to "https://www.agrarszektor.hu")
-    g("Sport",
-        "Nemzeti Sport" to "https://www.nemzetisport.hu",
-        "Sportal" to "https://sportal.hu",
-        "Csakfoci" to "https://csakfoci.hu",
-        "Rangadó" to "https://rangado.hu")
     g("Autó",
         "Totalcar" to "https://totalcar.hu",
         "Autoblog" to "https://autoblog.hu",
@@ -79,22 +91,9 @@ val CATALOG: List<CatalogItem> = buildList {
         "Bors" to "https://www.borsonline.hu",
         "Life.hu" to "https://www.life.hu",
         "Velvet" to "https://velvet.hu")
-    g("Régió",
-        "Bama.hu (Baranya)" to "https://www.bama.hu",
-        "Teol.hu (Tolna)" to "https://www.teol.hu",
-        "Zaol.hu (Zala)" to "https://www.zaol.hu",
-        "Veol.hu (Veszprém)" to "https://www.veol.hu",
-        "Délmagyar (Csongrád)" to "https://www.delmagyar.hu",
-        "Kisalföld (Győr)" to "https://www.kisalfold.hu",
-        "Haon.hu (Hajdú-Bihar)" to "https://www.haon.hu",
-        "Szon.hu (Szabolcs)" to "https://www.szon.hu",
-        "Heol.hu (Heves)" to "https://www.heol.hu",
-        "Boon.hu (Bács-Kiskun)" to "https://www.boon.hu",
-        "Beol.hu (Békés)" to "https://www.beol.hu",
-        "Baon.hu (Borsod)" to "https://www.baon.hu",
-        "Nool.hu (Nógrád)" to "https://www.nool.hu")
-    g("Angol nyelvű",
-        "Hungary Today" to "https://hungarytoday.hu",
-        "Daily News Hungary" to "https://dailynewshungary.com",
-        "Hungarian Spectrum" to "https://hungarianspectrum.org")
+    g("Sport",
+        "Nemzeti Sport" to "https://www.nemzetisport.hu",
+        "Sportal" to "https://sportal.hu",
+        "Csakfoci" to "https://csakfoci.hu",
+        "Rangadó" to "https://rangado.hu")
 }
