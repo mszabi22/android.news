@@ -35,6 +35,7 @@ Az alkalmazás Kotlin nyelven, Jetpack Compose és Material 3 felhasználói fel
   - Elmúlt 30 nap
   - Mind
   - Egyéni dátumtartomány
+- Az alapértelmezett időszak az elmúlt 1 óra; az app indításakor mindig ezzel nyílik meg.
 - A dátum nélkül érkező hírek minden időszak-szűrésnél megmaradnak, mert dátum alapján nem szűrhetők.
 
 ### Hírek elrejtése

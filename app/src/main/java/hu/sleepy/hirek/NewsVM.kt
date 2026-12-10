@@ -42,7 +42,7 @@ class NewsVM(private val app: Application) : AndroidViewModel(app) {
     var catalogErrors by mutableStateOf(mapOf<String, String>()); private set
     var selected by mutableStateOf(setOf<String>())                         // üres = minden téma
     var query by mutableStateOf("")
-    var period by mutableStateOf(Period.Today)                               // alapból csak a mai hírek
+    var period by mutableStateOf(Period.LastHour)                            // alapból csak az utolsó egy óra hírei
     var customFrom by mutableStateOf<LocalDate?>(null)
     var customTo by mutableStateOf<LocalDate?>(null)
     var message by mutableStateOf<String?>(null)
