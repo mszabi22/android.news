@@ -7,7 +7,7 @@ Funkciók
 - Keresés a címekben és kivonatokban, szűrés témák és időszak szerint: elmúlt 1 óra, ma, tegnap, elmúlt 7 vagy 30 nap, vagy egyéni dátumtartomány.
 - Hír elrejtése balra húzással (az elrejtett hír olvasottnak is számít), visszavonással és egy gombbal az összes elrejtett újra megjelenítéséhez.
 - A megnyitott hírek olvasottként jelennek meg.
-- Választható értesítés a kijelölt hírcsatornák új híreiről, 15, 30 vagy 60 percenkénti ellenőrzéssel. Az ellenőrzés a készüléken fut, ezért az Android energiatakarékos módja késleltetheti.
+- Választható értesítés a kijelölt hírcsatornák új híreiről, 15, 30 vagy 60 percenkénti ellenőrzéssel és időzíthető „Ne zavarj” móddal. Az ellenőrzés a készüléken fut, ezért az Android energiatakarékos módja késleltetheti.
 - A források listájának exportálása és importálása JSON fájlba.
 
 Adatvédelem
@@ -15,6 +15,6 @@ Adatvédelem
 - Nincs fiók, reklám, elemzés vagy saját szerver.
 - A források, az olvasott és az elrejtett hírek csak a készüléken maradnak, az Android biztonsági mentése le van tiltva.
 - A híreket az app közvetlenül a felvett oldalaktól tölti le, kizárólag HTTPS-en. A cikkek a böngészőben nyílnak meg.
-- Engedélyek: internet, és értesítés (Android 13-tól, csak ha bekapcsolod).
+- Engedélyek: internet. Az értesítésekhez még értesítés küldése (Android 13-tól), előtér-szolgáltatás állandó értesítéssel, automatikus indulás újraindítás után és rövid ébren tartás az ellenőrzés idejére. Ezeket csak akkor használja, ha bekapcsolod az értesítéseket.
 
 Szabad szoftver, GPL-3.0 licenc alatt. Forráskód és hibakövető: https://github.com/mszabi22/android.news

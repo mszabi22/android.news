@@ -36,6 +36,7 @@ class NewsVM(private val app: Application) : AndroidViewModel(app) {
     var hidden by mutableStateOf(store.loadHidden()); private set
     var read by mutableStateOf(store.loadRead()); private set
     var interval by mutableStateOf(store.loadInterval()); private set
+    var quiet by mutableStateOf(store.loadQuiet()); private set
     var loading by mutableStateOf(false); private set
     var errors by mutableStateOf(listOf<String>()); private set
     var pending by mutableStateOf(setOf<String>()); private set            // katalógus: éppen keresett oldalak
@@ -139,8 +140,9 @@ class NewsVM(private val app: Application) : AndroidViewModel(app) {
     }
 
     // ---------- értesítések ----------
-    private fun reschedule(replace: Boolean) =
-        Notify.reschedule(app, sources.any { it.notify }, interval, replace)
+    /** Elindítja/újraütemezi az előtér-szolgáltatást, ha van értesítésre jelölt forrás, különben leállítja. */
+    private fun reschedule(@Suppress("UNUSED_PARAMETER") replace: Boolean) =
+        Notify.sync(app, sources.any { it.notify })
 
     fun setNotify(id: String, on: Boolean) {
         sources = sources.map { if (it.id == id) it.copy(notify = on) else it }
@@ -160,6 +162,11 @@ class NewsVM(private val app: Application) : AndroidViewModel(app) {
         interval = minutes
         store.saveInterval(minutes)
         reschedule(true)
+    }
+
+    fun changeQuiet(q: QuietHours) {
+        quiet = q
+        store.saveQuiet(q)
     }
 
     // ---------- források ----------

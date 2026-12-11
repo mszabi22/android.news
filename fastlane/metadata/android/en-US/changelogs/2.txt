@@ -2,5 +2,5 @@
 - Swipe left to hide an article (hidden articles count as read)
 - Opened articles are marked as read
 - New time filter: last hour
-- Optional notifications for new articles (checked every 15, 30 or 60 minutes)
+- Optional notifications for new articles (checked every 15, 30 or 60 minutes) with a schedulable Do Not Disturb period, handled by a foreground service
 - Settings screen with an About page

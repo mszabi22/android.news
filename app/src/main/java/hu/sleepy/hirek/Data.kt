@@ -75,6 +75,34 @@ class SourceStore(ctx: Context) {
     fun loadInterval(): Int = prefs.getInt("interval", 30).let { if (it == 15 || it == 30 || it == 60) it else 30 }
 
     fun saveInterval(m: Int) { prefs.edit().putInt("interval", m).apply() }
+
+    /** "Ne zavarj" időszak az értesítésekhez. */
+    fun loadQuiet(): QuietHours = QuietHours(
+        enabled = prefs.getBoolean("quiet_on", false),
+        startMin = prefs.getInt("quiet_start", 22 * 60).coerceIn(0, 1439),
+        endMin = prefs.getInt("quiet_end", 7 * 60).coerceIn(0, 1439)
+    )
+
+    fun saveQuiet(q: QuietHours) {
+        prefs.edit().putBoolean("quiet_on", q.enabled)
+            .putInt("quiet_start", q.startMin).putInt("quiet_end", q.endMin).apply()
+    }
+}
+
+/**
+ * "Ne zavarj" időszak (percben, a nap kezdetétől). Az éjfélen átnyúló tartomány is jó (pl. 22:00–07:00).
+ * Ha a kezdet és a vég azonos, nincs csendes időszak.
+ */
+data class QuietHours(val enabled: Boolean = false, val startMin: Int = 22 * 60, val endMin: Int = 7 * 60) {
+    fun isActive(nowMin: Int): Boolean {
+        if (!enabled || startMin == endMin) return false
+        return if (startMin < endMin) nowMin in startMin until endMin
+        else nowMin >= startMin || nowMin < endMin
+    }
+
+    companion object {
+        fun fmt(m: Int): String = String.format(java.util.Locale.ROOT, "%02d:%02d", m / 60, m % 60)
+    }
 }
 
 /** Források exportja/importja (JSON). Importnál minden mezőt ellenőrzünk. */

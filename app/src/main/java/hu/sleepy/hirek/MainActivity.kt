@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -255,6 +256,7 @@ fun SettingsScreen(vm: NewsVM, onBack: () -> Unit, onCatalog: () -> Unit, onAbou
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<Source?>(null) }
+    var timeDialog by remember { mutableStateOf<Int?>(null) }   // 0 = kezdet, 1 = vég
 
     LaunchedEffect(vm.message) {
         vm.message?.let { snack.showSnackbar(it); vm.message = null }
@@ -334,7 +336,8 @@ fun SettingsScreen(vm: NewsVM, onBack: () -> Unit, onCatalog: () -> Unit, onAbou
                         modifier = Modifier.padding(top = 4.dp))
                     Text(
                         "Az alábbi listán a kapcsolóval jelölheted be, mely hírcsatornák új híreiről kérsz értesítést. " +
-                            "Az ellenőrzés a készüléken fut, időszakosan; az Android energiatakarékos módja miatt késhet.",
+                            "Az ellenőrzés a készüléken fut, időszakosan; az Android energiatakarékos módja miatt késhet. " +
+                            "Amíg legalább egy csatornánál be van kapcsolva, egy állandó értesítés jelzi, hogy a figyelés fut.",
                         style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(15, 30, 60).forEach { m ->
@@ -347,6 +350,26 @@ fun SettingsScreen(vm: NewsVM, onBack: () -> Unit, onCatalog: () -> Unit, onAbou
                         else "$active forrásnál aktív, ${vm.interval} percenként ellenőrzi.",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary)
+                    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Ne zavarj", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Ebben az időszakban nem küld értesítést. Az időközben érkezett hírekről az időszak vége utáni ellenőrzéskor jön értesítés.",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        Switch(checked = vm.quiet.enabled,
+                            onCheckedChange = { vm.changeQuiet(vm.quiet.copy(enabled = it)) })
+                    }
+                    if (vm.quiet.enabled) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { timeDialog = 0 }) {
+                                Text("Mettől: ${QuietHours.fmt(vm.quiet.startMin)}")
+                            }
+                            OutlinedButton(onClick = { timeDialog = 1 }) {
+                                Text("Meddig: ${QuietHours.fmt(vm.quiet.endMin)}")
+                            }
+                        }
+                    }
                     HorizontalDivider(Modifier.padding(top = 8.dp))
                     Text("Források", style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(top = 4.dp))
@@ -387,6 +410,18 @@ fun SettingsScreen(vm: NewsVM, onBack: () -> Unit, onCatalog: () -> Unit, onAbou
                 }
             }
         }
+    }
+
+    timeDialog?.let { which ->
+        TimeDialog(
+            title = if (which == 0) "Ne zavarj – kezdete" else "Ne zavarj – vége",
+            initialMin = if (which == 0) vm.quiet.startMin else vm.quiet.endMin,
+            onDismiss = { timeDialog = null },
+            onConfirm = { m ->
+                vm.changeQuiet(if (which == 0) vm.quiet.copy(startMin = m) else vm.quiet.copy(endMin = m))
+                timeDialog = null
+            }
+        )
     }
 
     toDelete?.let { s ->
@@ -449,7 +484,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 "• Beépített katalógus magyar híroldalakkal; kézi hozzáadásnál elég az oldal címe, az RSS-t az app megkeresi",
                 "• Hír elrejtése balra húzással (az elrejtett hír olvasottnak is számít), visszavonással és az elrejtettek újra megjelenítésével",
                 "• A megnyitott hírek olvasottként jelennek meg",
-                "• Értesítés kiválasztott csatornák új híreiről, 15, 30 vagy 60 perces ellenőrzéssel",
+                "• Értesítés kiválasztott csatornák új híreiről, 15, 30 vagy 60 perces ellenőrzéssel és időzíthető „Ne zavarj” móddal",
                 "• A forráslista exportálása és importálása JSON fájlba"
             ))
             AboutSection("Adatvédelem", listOf(
@@ -457,10 +492,10 @@ fun AboutScreen(onBack: () -> Unit) {
                 "• A források, az elrejtett és az olvasott hírek az app privát tárhelyén maradnak, a biztonsági mentés le van tiltva",
                 "• Az app csak a felvett hírforrások felé kommunikál, kizárólag HTTPS-en",
                 "• A cikkek a készülék böngészőjében nyílnak meg",
-                "• Engedélyek: internet, és Android 13-tól értesítés küldése (csak ha bekapcsolod)"
+                "• Engedélyek: internet; az értesítésekhez értesítés küldése (Android 13-tól), előtér-szolgáltatás, automatikus indulás újraindítás után és rövid ébren tartás az ellenőrzés idejére. Ezeket csak akkor használja, ha bekapcsolod az értesítéseket"
             ))
             AboutSection("Ismert korlátok", listOf(
-                "• Az értesítés nem szerveres push: az app a készüléken, időszakosan ellenőrzi a kiválasztott csatornákat, ezért az Android energiatakarékos módja miatt késhet",
+                "• Az értesítés nem szerveres push: az app a készüléken, időszakosan ellenőrzi a kiválasztott csatornákat, ezért az Android energiatakarékos módja miatt késhet; amíg be van kapcsolva, egy állandó értesítés látszik az értesítési sávban",
                 "• Nincs beépített cikkolvasó, offline cikkarchívum vagy felhőszinkron",
                 "• A katalógus oldalainak RSS-kínálata a szolgáltatóktól függ, és változhat"
             ))
@@ -562,5 +597,29 @@ fun RangeDialog(onDismiss: () -> Unit, onPick: (LocalDate, LocalDate) -> Unit) {
         dismissButton = { TextButton(onClick = onDismiss) { Text("Mégse") } }
     ) {
         DateRangePicker(state = st, modifier = Modifier.height(500.dp))
+    }
+}
+
+// ======================= IDŐPONT-VÁLASZTÓ =======================
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TimeDialog(title: String, initialMin: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
+    val st = rememberTimePickerState(initialHour = initialMin / 60, initialMinute = initialMin % 60, is24Hour = true)
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
+            Column(
+                Modifier.padding(24.dp).verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(title, style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp))
+                TimePicker(state = st)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("Mégse") }
+                    TextButton(onClick = { onConfirm(st.hour * 60 + st.minute) }) { Text("Rendben") }
+                }
+            }
+        }
     }
 }

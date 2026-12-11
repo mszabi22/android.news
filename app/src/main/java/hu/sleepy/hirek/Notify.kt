@@ -7,17 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.work.Constraints
-import androidx.work.CoroutineWorker
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
-import androidx.work.WorkerParameters
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.json.JSONArray
-import java.util.concurrent.TimeUnit
 
 /** Forrásonként a már látott hírek hivatkozásai, hogy csak az újakról kapjunk értesítést. */
 class SeenStore(ctx: Context) {
@@ -48,7 +38,7 @@ class SeenStore(ctx: Context) {
 
 object Notify {
     const val CHANNEL = "new_articles"
-    private const val WORK = "feed_check"
+    const val SERVICE_CHANNEL = "background_check"
 
     fun ensureChannel(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -57,31 +47,38 @@ object Notify {
             ch.description = "Értesítés a megjelölt hírcsatornák új híreiről"
             nm.createNotificationChannel(ch)
         }
+        if (nm.getNotificationChannel(SERVICE_CHANNEL) == null) {
+            val ch = NotificationChannel(SERVICE_CHANNEL, "Háttérfigyelés", NotificationManager.IMPORTANCE_LOW)
+            ch.description = "Állandó értesítés, amíg az új hírek figyelése aktív"
+            nm.createNotificationChannel(ch)
+        }
     }
 
     /**
-     * Időszakos ellenőrzés (WorkManager). Ha egy forrásnál sincs értesítés, leáll.
-     * replace = true: az új gyakoriság azonnal érvénybe lép, false: a futó ütemezés marad.
+     * Elindítja (vagy újraütemezi) az előtér-szolgáltatást, ha van értesítésre jelölt forrás,
+     * különben leállítja. Csak akkor hívható, ha az app előtérben van (felhasználói művelet).
      */
-    fun reschedule(ctx: Context, anyEnabled: Boolean, minutes: Int, replace: Boolean) {
-        val wm = WorkManager.getInstance(ctx)
-        if (!anyEnabled) { wm.cancelUniqueWork(WORK); return }
-        val req = PeriodicWorkRequestBuilder<FeedCheckWorker>(minutes.toLong(), TimeUnit.MINUTES)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .build()
-        wm.enqueueUniquePeriodicWork(
-            WORK,
-            if (replace) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP,
-            req
-        )
+    fun sync(ctx: Context, anyEnabled: Boolean) {
+        val i = Intent(ctx, FeedService::class.java).setAction(FeedService.ACTION_START)
+        if (anyEnabled) {
+            runCatching { ctx.startForegroundService(i) }
+        } else {
+            FeedService.cancelAlarm(ctx)
+            ctx.stopService(i)
+        }
     }
 }
 
-class FeedCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+/** Egy ellenőrzési kör: lekéri az értesítésre jelölt csatornákat, és értesít az újakról. Blokkoló, IO szálról hívandó. */
+object FeedChecker {
 
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        val ctx = applicationContext
+    fun run(ctx: Context) {
         val store = SourceStore(ctx)
+        // "Ne zavarj": ilyenkor nem ellenőrzünk és nem jelölünk semmit láttnak,
+        // így az új hírekről az időszak vége utáni első ellenőrzéskor jön értesítés
+        val nowT = java.time.LocalTime.now()
+        if (store.loadQuiet().isActive(nowT.hour * 60 + nowT.minute)) return
+
         val seen = SeenStore(ctx)
         val hidden = store.loadHidden()
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -100,7 +97,6 @@ class FeedCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             }
             seen.merge(s.id, arts.map { it.link })
         }
-        Result.success()
     }
 
     private fun pi(ctx: Context, code: Int, intent: Intent): PendingIntent =

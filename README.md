@@ -62,10 +62,13 @@ A beépített katalógus többek között IT, közélet, gazdaság, sport, autó
 
 - A Beállítások képernyőn forrásonként kapcsolóval jelölhető, melyik hírcsatornáról kérsz értesítést.
 - Az ellenőrzés gyakorisága 15, 30 vagy 60 perc.
-- Az ellenőrzést az Android WorkManager végzi a készüléken; nincs szerver és nincs külső push-szolgáltatás.
+- Az ellenőrzést egy előtérben futó szolgáltatás (foreground service) végzi a készüléken, állandó értesítéssel; nincs szerver és nincs külső push-szolgáltatás.
+- Az időzítést az AlarmManager adja, így a figyelés Doze módban is felébred; újraindítás után a szolgáltatás magától elindul.
+- A szolgáltatás csak addig fut, amíg legalább egy csatornánál be van kapcsolva az értesítés.
 - Egy bekapcsolt csatornánál az addig ismert hírekről nem jön értesítés, csak az újakról. Amit az app a képernyőn már megmutatott, arról sem.
 - Legfeljebb 3 új hír esetén hírenként külön, több esetén egy összesítő értesítés érkezik.
 - Android 13-tól az első bekapcsoláskor az app értesítési engedélyt kér.
+- „Ne zavarj” időszak: kapcsolóval bekapcsolható, kezdő és záró időponttal (éjfélen átnyúló is lehet, pl. 22:00–07:00). Ebben az időszakban az app nem ellenőriz és nem küld értesítést; az időközben érkezett hírekről az időszak vége utáni ellenőrzéskor jön értesítés.
 - Az Android energiatakarékos módja miatt az ellenőrzés késhet.
 
 ### Források exportálása és importálása
@@ -111,7 +114,7 @@ Az alkalmazás jelenlegi forráskódja alapján:
 - a forráslistát és az elrejtett hírek hivatkozásait az alkalmazás privát `SharedPreferences` tárhelyén tárolja;
 - a híreket frissítéskor közvetlenül a beállított feed-szolgáltatóktól tölti le;
 - a cikkek megnyitása a készülék külső böngészőjében történik;
-- az Android `INTERNET` engedélye mellett Android 13-tól `POST_NOTIFICATIONS` engedélyt kér az értesítésekhez;
+- az Android `INTERNET` engedélye mellett az értesítésekhez `POST_NOTIFICATIONS` (Android 13-tól), `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `RECEIVE_BOOT_COMPLETED` és `WAKE_LOCK` engedélyt kér;
 - az alkalmazás manifestjében az Android biztonsági mentés le van tiltva (`allowBackup=false`).
 
 A hálózati adatforgalom a felvett híroldalak és feed-szolgáltatók felé történik. Az adott oldalak saját adatkezelési gyakorlata ettől független.
@@ -146,7 +149,7 @@ A beépített, témák szerint csoportosított hírforrások listája. Egy elem 
 | Állapotkezelés | Android ViewModel, Compose state |
 | Aszinkron műveletek | Kotlin Coroutines |
 | XML feldolgozás | Android XmlPullParser |
-| Háttérfeladat | AndroidX WorkManager |
+| Háttérfeladat | Előtér-szolgáltatás (foreground service), AlarmManager |
 | Helyi tárolás | SharedPreferences |
 | JSON kezelés | `org.json` |
 | Hálózati kommunikáció | `HttpURLConnection` |
@@ -219,7 +222,7 @@ A dokumentáció a repositoryban jelenleg megtalálható forráskódot írja le.
 
 - nincs beépített, teljes cikkolvasó/WebView; a cikk külső böngészőben nyílik meg;
 - nincs felhasználói fiók, felhőszinkronizáció vagy saját szerver;
-- az értesítés nem szerveres push, hanem időszakos, készüléken futó ellenőrzés, ezért késhet; a hírfolyam háttérben nem frissül;
+- az értesítés nem szerveres push, hanem a készüléken futó, időszakos ellenőrzés, ezért késhet; amíg legalább egy csatornánál be van kapcsolva, egy állandó értesítés látszik; a hírfolyam háttérben nem frissül;
 - nincs könyvjelző/„olvasás később” funkció;
 - nincs teljes cikkarchívum vagy offline cikkolvasás;
 - a JSON export/import csak a forráslistát menti.
