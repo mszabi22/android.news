@@ -28,7 +28,7 @@ val CATALOG: List<CatalogItem> = buildList {
         "Telex" to "https://telex.hu",
         "Origo" to "https://www.origo.hu",
 	"Vadhajtások" to "https://vadhajtasok.hu",
-	"Infostart" to "https://infostart.hu/info/rss",
+	"Infostart" to "https://infostart.hu/24ora/rss/",
         "24.hu" to "https://24.hu",
 	"444" to "https://444.hu",
         "HVG" to "https://hvg.hu",
