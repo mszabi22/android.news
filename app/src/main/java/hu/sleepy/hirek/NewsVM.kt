@@ -37,6 +37,8 @@ class NewsVM(private val app: Application) : AndroidViewModel(app) {
     var read by mutableStateOf(store.loadRead()); private set
     var interval by mutableStateOf(store.loadInterval()); private set
     var quiet by mutableStateOf(store.loadQuiet()); private set
+    var interestIn by mutableStateOf(store.loadTopics("topics_in")); private set     // "Érdekel" témák
+    var interestOut by mutableStateOf(store.loadTopics("topics_out")); private set   // "Nem érdekel" témák
     var loading by mutableStateOf(false); private set
     var errors by mutableStateOf(listOf<String>()); private set
     var pending by mutableStateOf(setOf<String>()); private set            // katalógus: éppen keresett oldalak
@@ -90,7 +92,7 @@ class NewsVM(private val app: Application) : AndroidViewModel(app) {
     fun visible(): List<Article> {
         val b = bounds()
         return articles.filter { a ->
-            a.link !in hidden && inPeriod(a, b) &&
+            a.link !in hidden && inPeriod(a, b) && matchesInterests(a) &&
                 (selected.isEmpty() || a.topic in selected) &&
                 (query.isBlank() || a.title.contains(query, true) || a.summary.contains(query, true))
         }
@@ -99,6 +101,42 @@ class NewsVM(private val app: Application) : AndroidViewModel(app) {
     fun hiddenCount(): Int {
         val b = bounds()
         return articles.count { it.link in hidden && inPeriod(it, b) }
+    }
+
+    // ---------- érdeklődési körök (témák) ----------
+    /**
+     * Ha az "Érdekel" halmaz nem üres, csak az abba tartozó hírek látszanak; az "Érdekel" találat erősebb
+     * a "Nem érdekel"-nél. A "Nem érdekel" témába tartozó hír (ha nincs érdekelt témája) rejtve marad.
+     */
+    private fun matchesInterests(a: Article): Boolean {
+        if (interestIn.isEmpty() && interestOut.isEmpty()) return true
+        val t = a.interests.ifEmpty { listOf(Topics.OTHER) }
+        if (t.any { it in interestIn }) return true
+        if (t.any { it in interestOut }) return false
+        return interestIn.isEmpty()
+    }
+
+    /** 0 = mind (semleges), 1 = érdekel, 2 = nem érdekel */
+    fun topicState(t: String): Int = when (t) {
+        in interestIn -> 1
+        in interestOut -> 2
+        else -> 0
+    }
+
+    fun cycleTopic(t: String) {
+        when (topicState(t)) {
+            0 -> interestIn = interestIn + t
+            1 -> { interestIn = interestIn - t; interestOut = interestOut + t }
+            else -> interestOut = interestOut - t
+        }
+        store.saveTopics("topics_in", interestIn)
+        store.saveTopics("topics_out", interestOut)
+    }
+
+    fun clearInterests() {
+        interestIn = emptySet(); interestOut = emptySet()
+        store.saveTopics("topics_in", interestIn)
+        store.saveTopics("topics_out", interestOut)
     }
 
     // ---------- elrejtés ----------

@@ -1,0 +1,5 @@
+- Időzíthető „Ne zavarj” mód az értesítésekhez
+- Az értesítéseket előtér-szolgáltatás kezeli
+- Az alapértelmezett időszak az elmúlt 1 óra
+- Az elrejtett hírek olvasottnak is számítanak
+- Témaszűrés érdeklődés szerint: témák megjelölése „érdekel” / „nem érdekel”

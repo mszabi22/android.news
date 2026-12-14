@@ -4,7 +4,8 @@ Features
 
 - Built-in catalogue of Hungarian news sites by topic (news, economy, tech, sport, cars, culture, lifestyle, health, regional, English-language and more). Tap a site to add it.
 - Add any site by its address; the app finds the RSS/Atom feed for you.
-- Search titles and summaries, and filter by topic and by time: last hour, today, yesterday, last 7 or 30 days, or a custom date range.
+- Choose which topics interest you and which do not (for example traffic news yes, sports no); articles are sorted into topics automatically.
+- Search titles and summaries, and filter by source topic and by time: last hour, today, yesterday, last 7 or 30 days, or a custom date range.
 - Swipe left to hide an article (hidden articles count as read), with undo and a button to show all hidden items again.
 - Opened articles are marked as read.
 - Optional notifications about new articles from the feeds you choose, checked every 15, 30 or 60 minutes, with a schedulable Do Not Disturb period. The check runs on your device, so Android's battery saving can delay it.

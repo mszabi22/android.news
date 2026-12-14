@@ -21,7 +21,8 @@ data class Source(val id: String, val name: String, val url: String, val topic: 
 
 data class Article(
     val title: String, val link: String, val summary: String,
-    val date: Long, val source: String, val topic: String, val sourceId: String = ""
+    val date: Long, val source: String, val topic: String, val sourceId: String = "",
+    val interests: List<String> = emptyList()
 )
 
 class Discovered(val feedUrl: String, val title: String)
@@ -86,6 +87,18 @@ class SourceStore(ctx: Context) {
     fun saveQuiet(q: QuietHours) {
         prefs.edit().putBoolean("quiet_on", q.enabled)
             .putInt("quiet_start", q.startMin).putInt("quiet_end", q.endMin).apply()
+    }
+
+    /** Érdeklődési körök: "érdekel" és "nem érdekel" témák (nevek). */
+    fun loadTopics(key: String): Set<String> = runCatching {
+        val arr = JSONArray(prefs.getString(key, "[]"))
+        val s = LinkedHashSet<String>()
+        for (i in 0 until arr.length()) s.add(arr.getString(i))
+        s as Set<String>
+    }.getOrDefault(emptySet())
+
+    fun saveTopics(key: String, topics: Set<String>) {
+        prefs.edit().putString(key, JSONArray(topics.toList()).toString()).apply()
     }
 }
 
@@ -275,12 +288,13 @@ object Feeds {
         val out = mutableListOf<Article>()
         var inItem = false
         var title = ""; var link = ""; var desc = ""; var date = ""
+        val cats = mutableListOf<String>()
         var ev = p.eventType
         while (ev != XmlPullParser.END_DOCUMENT) {
             if (ev == XmlPullParser.START_TAG) {
                 val n = p.name
                 if (n == "item" || n == "entry") {
-                    inItem = true; title = ""; link = ""; desc = ""; date = ""
+                    inItem = true; title = ""; link = ""; desc = ""; date = ""; cats.clear()
                 } else if (inItem) {
                     when (n) {
                         "title" -> title = text(p)
@@ -293,6 +307,12 @@ object Feeds {
                         }
                         "description", "summary", "content:encoded", "content" ->
                             { val t = text(p); if (desc.isEmpty()) desc = t }
+                        "category", "dc:subject" -> {
+                            val term = p.getAttributeValue(null, "term")   // Atom: <category term="..."/>
+                            val t = text(p)
+                            val v = (term ?: t).trim()
+                            if (v.isNotEmpty() && cats.size < 12) cats += v
+                        }
                         "pubDate", "published", "updated", "dc:date" ->
                             { val t = text(p); if (date.isEmpty()) date = t }
                     }
@@ -300,7 +320,10 @@ object Feeds {
             } else if (ev == XmlPullParser.END_TAG && (p.name == "item" || p.name == "entry") && inItem) {
                 inItem = false
                 if (title.isNotBlank() && link.startsWith("http")) {
-                    out += Article(clean(title, 200), link.trim(), clean(desc, 300), parseDate(date), s.name, s.topic, s.id)
+                    val t = clean(title, 200)
+                    val d = clean(desc, 300)
+                    out += Article(t, link.trim(), d, parseDate(date), s.name, s.topic, s.id,
+                        Topics.classify(t, d, cats.joinToString(" "), s.topic))
                 }
             }
             ev = p.next()

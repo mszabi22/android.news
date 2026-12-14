@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -105,6 +106,7 @@ fun FeedScreen(vm: NewsVM, onSettings: () -> Unit) {
     val hiddenCount = vm.hiddenCount()
     var showPeriod by remember { mutableStateOf(false) }
     var showRange by remember { mutableStateOf(false) }
+    var showTopics by remember { mutableStateOf(false) }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
@@ -122,6 +124,7 @@ fun FeedScreen(vm: NewsVM, onSettings: () -> Unit) {
                 onCustom = { showPeriod = false; showRange = true },
                 onDismiss = { showPeriod = false }
             )
+            if (showTopics) TopicsDialog(vm) { showTopics = false }
             if (showRange) RangeDialog(
                 onDismiss = { showRange = false },
                 onPick = { f, t ->
@@ -142,6 +145,14 @@ fun FeedScreen(vm: NewsVM, onSettings: () -> Unit) {
                         onClick = { showPeriod = true },
                         label = { Text(vm.periodLabel()) },
                         leadingIcon = { Icon(Icons.Default.DateRange, "Időszak", Modifier.size(18.dp)) }
+                    )
+                }
+                item {
+                    val n = vm.interestIn.size + vm.interestOut.size
+                    AssistChip(
+                        onClick = { showTopics = true },
+                        label = { Text(if (n == 0) "Témák" else "Témák ($n)") },
+                        leadingIcon = { Icon(Icons.Default.Star, "Témák", Modifier.size(18.dp)) }
                     )
                 }
                 item {
@@ -172,7 +183,7 @@ fun FeedScreen(vm: NewsVM, onSettings: () -> Unit) {
                     modifier = Modifier.padding(16.dp))
             } else if (list.isEmpty() && !vm.loading) {
                 Text(
-                    if (vm.period != Period.All) "Nincs hír ebben az időszakban (${vm.periodLabel()}). Az időszak chipre koppintva szélesebbet is választhatsz."
+                    if (vm.period != Period.All || vm.interestIn.isNotEmpty() || vm.interestOut.isNotEmpty()) "Nincs megjeleníthető hír ezekkel a szűrőkkel (${vm.periodLabel()}). Az időszak vagy a Témák chipre koppintva módosíthatod."
                     else "Nincs megjeleníthető hír.",
                     modifier = Modifier.padding(16.dp))
             }
@@ -480,7 +491,8 @@ fun AboutScreen(onBack: () -> Unit) {
             ))
             AboutSection("Főbb funkciók", listOf(
                 "• Több RSS/Atom forrás egy hírfolyamban, dátum szerint rendezve",
-                "• Keresés a címekben és kivonatokban, szűrés témák és időszak szerint (elmúlt 1 óra, ma, tegnap, 7 és 30 nap, egyéni tartomány)",
+                "• Keresés a címekben és kivonatokban, szűrés időszak szerint (elmúlt 1 óra, ma, tegnap, 7 és 30 nap, egyéni tartomány)",
+                "• Témaszűrés érdeklődés szerint: kiválaszthatod, mely témák érdekelnek (pl. közlekedés), és melyeket nem (pl. sport)",
                 "• Beépített katalógus magyar híroldalakkal; kézi hozzáadásnál elég az oldal címe, az RSS-t az app megkeresi",
                 "• Hír elrejtése balra húzással (az elrejtett hír olvasottnak is számít), visszavonással és az elrejtettek újra megjelenítésével",
                 "• A megnyitott hírek olvasottként jelennek meg",
@@ -622,4 +634,46 @@ fun TimeDialog(title: String, initialMin: Int, onDismiss: () -> Unit, onConfirm:
             }
         }
     }
+}
+
+// ======================= TÉMÁK (ÉRDEKLŐDÉSI KÖRÖK) =======================
+
+@Composable
+fun TopicsDialog(vm: NewsVM, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Témák") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    "Koppints egy témára: Mind → Érdekel → Nem érdekel. Ha van „Érdekel” téma, csak azokba tartozó híreket látsz. " +
+                        "A „Nem érdekel” témák híreit elrejti, kivéve ha a hír egy érdekelt témába is tartozik. " +
+                        "A besorolás kulcsszavak alapján történik, ezért nem tévedhetetlen.",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(bottom = 8.dp))
+                Topics.all.forEach { t ->
+                    val state = vm.topicState(t)
+                    Row(
+                        Modifier.fillMaxWidth().clickable { vm.cycleTopic(t) }.padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(t, Modifier.weight(1f))
+                        FilterChip(
+                            selected = state != 0,
+                            onClick = { vm.cycleTopic(t) },
+                            label = { Text(when (state) { 1 -> "Érdekel"; 2 -> "Nem érdekel"; else -> "Mind" }) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = if (state == 2) MaterialTheme.colorScheme.errorContainer
+                                else MaterialTheme.colorScheme.secondaryContainer,
+                                selectedLabelColor = if (state == 2) MaterialTheme.colorScheme.onErrorContainer
+                                else MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        )
+                    }
+                }
+            }
+        },
+        dismissButton = { TextButton(onClick = { vm.clearInterests() }) { Text("Mind törlése") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Kész") } }
+    )
 }

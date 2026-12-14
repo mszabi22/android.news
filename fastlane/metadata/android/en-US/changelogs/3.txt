@@ -1,0 +1,5 @@
+- Schedulable Do Not Disturb period for notifications
+- Notifications are now handled by a foreground service
+- The default time filter is the last hour
+- Hidden articles are also marked as read
+- Filter by interest: mark topics as "interested" or "not interested"

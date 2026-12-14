@@ -27,6 +27,8 @@ Az alkalmazás Kotlin nyelven, Jetpack Compose és Material 3 felhasználói fel
 - Keresés a hírek címében és rövid kivonatában.
 - Szűrés a forrásokhoz rendelt témák szerint.
 - Több téma egyidejű kiválasztása.
+- Témaszűrés érdeklődés szerint (a „Témák” chip): minden hír automatikusan témákba kerül (Politika, Külföld, Gazdaság, Közlekedés, Autó, Sport, Bűnügy és baleset, Időjárás, Tech, Tudomány, Egészség, Kultúra, Életmód, Egyéb). Témánként beállítható: Mind / Érdekel / Nem érdekel. Ha van „Érdekel” téma, csak azokba tartozó hírek látszanak; a „Nem érdekel” témák híreit elrejti, kivéve ha a hír egy érdekelt témába is tartozik. A beállítás megmarad az app újraindítása után is.
+- A besorolás kulcsszavak alapján történik (cím, kivonat, a hírcsatorna saját kategóriái és a forrás témája), ezért nem tévedhetetlen.
 - Időszak szerinti szűrés:
   - Elmúlt 1 óra
   - Ma
@@ -256,3 +258,25 @@ Részletek: [LICENSE](LICENSE).
 
 **Fejlesztő:** [@mszabi22](https://github.com/mszabi22)  
 **Repository:** https://github.com/mszabi22/android.news
+
+## Kiadás aláírása és frissítés
+
+Az Android csak akkor frissít egy telepített appot a helyén (adatvesztés és eltávolítás nélkül), ha az új APK
+azonos alkalmazásazonosítójú (`hu.sleepy.hirek`), nagyobb `versionCode`-ú, és **ugyanazzal a kulccsal van aláírva**.
+A debug APK aláírókulcsa gépenként különbözik, ezért a kiadásokat saját release-kulccsal kell aláírni.
+
+1. Kulcstár létrehozása (egyszer; a fájlt és a jelszavakat biztonságosan, a repón kívül mentsd el, mert elvesztése
+   után nem lehet frissítést kiadni):
+
+   ```bash
+   keytool -genkeypair -v -keystore ~/rsshirek-release.jks -alias rsshirek \
+     -keyalg RSA -keysize 4096 -validity 10000
+   ```
+
+2. A `keystore.properties.example` fájlt másold `keystore.properties` néven a projekt gyökerébe, és töltsd ki
+   (a `.gitignore` miatt nem kerül a repóba).
+3. Építés: `./gradlew assembleRelease`; az aláírt APK helye: `app/build/outputs/apk/release/app-release.apk`.
+4. Ellenőrzés: `apksigner verify --print-certs app-release.apk` (az ujjlenyomatnak minden kiadásnál azonosnak kell lennie).
+5. Minden új kiadásnál növeld a `versionCode`-ot (és a `versionName`-et) az `app/build.gradle.kts` fájlban.
+
+Aláíró kulcs hiányában (például F-Droid vagy más fejlesztő buildjénél) a release APK aláíratlan marad.
